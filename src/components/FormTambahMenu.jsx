@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { validasiMenu } from "../utils/validasiMenu"; // import fungsi validasiMenu dari file validasiMenu.js
 
 const DAFTAR_KATEGORI = ["Makanan berat", "Camilan", "Minuman"];
 
@@ -13,8 +14,10 @@ function FormTambahMenu({ onTambah }) {
   function handleSubmit(e) {
     e.preventDefault();
 
-    if (nama.trim() === "" || Number(harga) <= 0) {
-      setPesanError("Nama menu harus diisi dan harga harus lebih dari 0.");
+    // validasi input form
+    const hasil = validasiMenu({ nama, harga });
+    if (!hasil.valid) {
+      setPesanError(hasil.pesan);
       return;
     }
 
