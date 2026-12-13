@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react"; // useCallback dan useMemo untuk mengoptimalkan performa
 import Header from "./components/Header";
 import RingkasanMenu from "./components/RingkasanMenu";
 import FormTambahMenu from "./components/FormTambahMenu";
 import DaftarMenu from "./components/DaftarMenu";
 import Sidebar from "./components/Sidebar";
+import PencarianMenu from "./components/PencarianMenu";
+import { useDebounce } from "./hooks/useDebounce";
+import { filterMenu } from "./utils/filterMenu";
 import "./App.css";
+
 
 // data awal, nanti pada Pekan 11 diganti dengan data dari backend/API
 const menuAwal = [
@@ -16,28 +20,35 @@ const menuAwal = [
   { id: 6, nama: "Es jeruk peras", harga: 6000, kategori: "Minuman", deskripsi: "Jeruk peras segar tanpa pemanis tambahan." },
 ];
 
-function App() {
-  // state utama: array daftar menu
+function App() { // updated function App() {
   const [daftarMenu, setDaftarMenu] = useState(menuAwal);
   const [kategoriAktif, setKategoriAktif] = useState("Semua");
+  const [kataKunci, setKataKunci] = useState("");
 
-  // menu yang ditampilkan mengikuti kategori yang dipilih di sidebar
-  const menuTampil =
-    kategoriAktif === "Semua"
-      ? daftarMenu
-      : daftarMenu.filter((menu) => menu.kategori === kategoriAktif);
+  // baru berubah 300 ms setelah pengguna berhenti mengetik
+  const kataKunciTunda = useDebounce(kataKunci, 300);
 
-  function tambahMenu(menuBaru) {
+  // dihitung ulang hanya kalau salah satu masukannya berubah
+  const menuTampil = useMemo(
+    () => filterMenu(daftarMenu, kategoriAktif, kataKunciTunda),
+    [daftarMenu, kategoriAktif, kataKunciTunda],
+  );
+
+  // useCallback menjaga fungsi tetap sama antar render,
+  // supaya KartuMenu (memo) tidak ikut dirender ulang
+  const tambahMenu = useCallback((menuBaru) => {
     setDaftarMenu((lama) => [...lama, { id: Date.now(), ...menuBaru }]);
-  }
+  }, []);
 
-  function hapusMenu(id) {
+  const hapusMenu = useCallback((id) => {
     setDaftarMenu((lama) => lama.filter((menu) => menu.id !== id));
-  }
+  }, []);
 
   function cetakMenu() {
     window.print();
   }
+
+  const tidakCocok = daftarMenu.length > 0 && menuTampil.length === 0;
 
   return (
     <div className="halaman">
@@ -54,7 +65,12 @@ function App() {
             onCetak={cetakMenu}
           />
           <section aria-label="Daftar menu">
-            <DaftarMenu daftarMenu={menuTampil} onHapus={hapusMenu} />
+            <PencarianMenu nilai={kataKunci} onUbah={setKataKunci} />
+            {tidakCocok ? (
+              <p className="kosong">Tidak ada menu yang cocok dengan pencarianmu.</p>
+            ) : (
+              <DaftarMenu daftarMenu={menuTampil} onHapus={hapusMenu} />
+            )}
           </section>
           <FormTambahMenu onTambah={tambahMenu} />
         </div>

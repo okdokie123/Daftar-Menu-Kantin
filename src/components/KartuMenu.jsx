@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { formatRupiah } from "../utils/formatRupiah";
 
-// Komponen 4: tampilan satu menu
-function KartuMenu({ nama, harga, kategori, deskripsi, onHapus }) {
+// dibungkus memo supaya tidak dirender ulang kalau props-nya sama
+function KartuMenu({ id, nama, harga, kategori, deskripsi, onHapus }) {
   return (
     <li className="kartu">
       <div className="kartu-baris">
@@ -12,7 +13,7 @@ function KartuMenu({ nama, harga, kategori, deskripsi, onHapus }) {
       {deskripsi && <p className="kartu-deskripsi">{deskripsi}</p>}
       <div className="kartu-bawah">
         <span className="kartu-kategori">{kategori}</span>
-        <button type="button" className="tombol-hapus" onClick={onHapus}>
+        <button type="button" className="tombol-hapus" onClick={() => onHapus(id)}>
           Hapus
         </button>
       </div>
@@ -20,4 +21,4 @@ function KartuMenu({ nama, harga, kategori, deskripsi, onHapus }) {
   );
 }
 
-export default KartuMenu;
+export default memo(KartuMenu);

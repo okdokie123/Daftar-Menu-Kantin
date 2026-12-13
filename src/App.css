@@ -198,6 +198,24 @@
   margin: 0;
 }
 
+/* ===== Pencarian ===== */
+.pencarian {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1.25rem;
+}
+.pencarian label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.pencarian input {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--tinta-pudar);
+  background: var(--putih);
+  color: var(--tinta);
+}
+
 /* ===== Form ===== */
 .form {
   background: var(--putih);
