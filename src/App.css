@@ -234,12 +234,40 @@
   margin-top: 0.75rem;
 }
 .form input,
-.form select {
+.form select,
+.form textarea {
   margin-top: 0.25rem;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--tinta-pudar);
   background: var(--putih);
   color: var(--tinta);
+}
+.form textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.status-bar button {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--tinta);
+  background: var(--putih);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.draft-note {
+  margin: 0.5rem 0 0;
+  color: var(--hijau);
+  font-size: 0.9rem;
 }
 .form-error {
   margin: 0.75rem 0 0;

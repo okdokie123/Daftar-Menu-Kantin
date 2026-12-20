@@ -4,41 +4,85 @@ import { validasiMenu } from "../utils/validasiMenu"; // import fungsi validasiM
 const DAFTAR_KATEGORI = ["Makanan berat", "Camilan", "Minuman"];
 
 // Komponen 3: form tambah menu (controlled component)
-function FormTambahMenu({ onTambah }) {
+function FormTambahMenu({ onTambah, onBuatDraf }) {
   const [nama, setNama] = useState("");
   const [harga, setHarga] = useState("");
   const [kategori, setKategori] = useState(DAFTAR_KATEGORI[0]);
   const [deskripsi, setDeskripsi] = useState("");
+  const [teksAI, setTeksAI] = useState("");
+  const [perluDicek, setPerluDicek] = useState([]);
   const [pesanError, setPesanError] = useState("");
+  const [sedangMemintaAI, setSedangMemintaAI] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
 
-    // validasi input form
     const hasil = validasiMenu({ nama, harga });
     if (!hasil.valid) {
       setPesanError(hasil.pesan);
       return;
     }
 
-    onTambah({
-      nama: nama.trim(),
-      harga: Number(harga),
-      kategori,
-      deskripsi: deskripsi.trim(),
-    });
+    try {
+      await onTambah({
+        nama: nama.trim(),
+        harga: Number(harga),
+        kategori,
+        deskripsi: deskripsi.trim(),
+      });
+      setNama("");
+      setHarga("");
+      setKategori(DAFTAR_KATEGORI[0]);
+      setDeskripsi("");
+      setTeksAI("");
+      setPerluDicek([]);
+      setPesanError("");
+    } catch (error) {
+      setPesanError(error.message);
+    }
+  }
 
-    // kosongkan form setelah berhasil ditambah
-    setNama("");
-    setHarga("");
-    setKategori(DAFTAR_KATEGORI[0]);
-    setDeskripsi("");
+  async function handleBuatDraf() {
     setPesanError("");
+    setSedangMemintaAI(true);
+    try {
+      const hasil = await onBuatDraf(teksAI);
+      setNama(hasil.draft.nama);
+      setHarga(hasil.draft.harga ?? "");
+      setKategori(hasil.draft.kategori);
+      setDeskripsi(hasil.draft.deskripsi);
+      setPerluDicek(hasil.perluDicek);
+    } catch (error) {
+      setPesanError(error.message);
+    } finally {
+      setSedangMemintaAI(false);
+    }
   }
 
   return (
     <form className="form" onSubmit={handleSubmit}>
       <h2>Tambah menu</h2>
+
+      <label htmlFor="teks-ai">Deskripsikan menu untuk AI</label>
+      <textarea
+        id="teks-ai"
+        value={teksAI}
+        onChange={(e) => setTeksAI(e.target.value)}
+        maxLength={200}
+        placeholder="Contoh: Es jeruk segar, enam ribu rupiah"
+      />
+      <button
+        type="button"
+        onClick={handleBuatDraf}
+        disabled={sedangMemintaAI || !teksAI.trim()}
+      >
+        {sedangMemintaAI ? "Membuat draf..." : "Isi dengan AI"}
+      </button>
+      {perluDicek.length > 0 && (
+        <p className="draft-note" role="status">
+          Periksa dan lengkapi: {perluDicek.join(", ")}.
+        </p>
+      )}
 
       <label htmlFor="nama">Nama menu</label>
       <input
@@ -87,7 +131,7 @@ function FormTambahMenu({ onTambah }) {
         </p>
       )}
 
-      <button type="submit">Tambah</button>
+      <button type="submit">Simpan menu</button>
     </form>
   );
 }

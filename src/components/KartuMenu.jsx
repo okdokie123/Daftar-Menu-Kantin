@@ -13,9 +13,11 @@ function KartuMenu({ id, nama, harga, kategori, deskripsi, onHapus }) {
       {deskripsi && <p className="kartu-deskripsi">{deskripsi}</p>}
       <div className="kartu-bawah">
         <span className="kartu-kategori">{kategori}</span>
-        <button type="button" className="tombol-hapus" onClick={() => onHapus(id)}>
-          Hapus
-        </button>
+        {onHapus && (
+          <button type="button" className="tombol-hapus" onClick={() => onHapus(id)}>
+            Hapus
+          </button>
+        )}
       </div>
     </li>
   );

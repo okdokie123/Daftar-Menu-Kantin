@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"; // useCallback dan useMemo untuk mengoptimalkan performa
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "./components/Header";
 import RingkasanMenu from "./components/RingkasanMenu";
 import FormTambahMenu from "./components/FormTambahMenu";
@@ -7,42 +7,94 @@ import Sidebar from "./components/Sidebar";
 import PencarianMenu from "./components/PencarianMenu";
 import { useDebounce } from "./hooks/useDebounce";
 import { filterMenu } from "./utils/filterMenu";
+import { apiRequest } from "./utils/api";
 import "./App.css";
 
-
-// data awal, nanti pada Pekan 11 diganti dengan data dari backend/API
-const menuAwal = [
-  { id: 1, nama: "Nasi goreng kampung", harga: 15000, kategori: "Makanan berat", deskripsi: "Nasi goreng dengan telur ceplok dan kerupuk." },
-  { id: 2, nama: "Mie ayam bakso", harga: 14000, kategori: "Makanan berat", deskripsi: "Mie ayam dengan dua bakso dan pangsit goreng." },
-  { id: 3, nama: "Soto ayam Lamongan", harga: 16000, kategori: "Makanan berat", deskripsi: "Kuah kuning bening, koya, dan sambal terpisah." },
-  { id: 4, nama: "Pisang goreng keju", harga: 8000, kategori: "Camilan", deskripsi: "Lima potong, ditaburi keju parut dan susu kental manis." },
-  { id: 5, nama: "Es teh manis", harga: 4000, kategori: "Minuman", deskripsi: "Teh tubruk dengan gula cair dan es batu." },
-  { id: 6, nama: "Es jeruk peras", harga: 6000, kategori: "Minuman", deskripsi: "Jeruk peras segar tanpa pemanis tambahan." },
-];
-
-function App() { // updated function App() {
-  const [daftarMenu, setDaftarMenu] = useState(menuAwal);
+function App() {
+  const [daftarMenu, setDaftarMenu] = useState([]);
   const [kategoriAktif, setKategoriAktif] = useState("Semua");
   const [kataKunci, setKataKunci] = useState("");
+  const [token, setToken] = useState(() => sessionStorage.getItem("token") ?? "");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [pesanError, setPesanError] = useState("");
+  const [sedangMemuat, setSedangMemuat] = useState(true);
 
-  // baru berubah 300 ms setelah pengguna berhenti mengetik
   const kataKunciTunda = useDebounce(kataKunci, 300);
-
-  // dihitung ulang hanya kalau salah satu masukannya berubah
   const menuTampil = useMemo(
     () => filterMenu(daftarMenu, kategoriAktif, kataKunciTunda),
     [daftarMenu, kategoriAktif, kataKunciTunda],
   );
 
-  // useCallback menjaga fungsi tetap sama antar render,
-  // supaya KartuMenu (memo) tidak ikut dirender ulang
-  const tambahMenu = useCallback((menuBaru) => {
-    setDaftarMenu((lama) => [...lama, { id: Date.now(), ...menuBaru }]);
+  useEffect(() => {
+    let masihTerpasang = true;
+    async function muatMenu() {
+      try {
+        const menu = await apiRequest("/menu");
+        if (masihTerpasang) {
+          setDaftarMenu(menu);
+          setPesanError("");
+        }
+      } catch (error) {
+        if (masihTerpasang) setPesanError(error.message);
+      } finally {
+        if (masihTerpasang) setSedangMemuat(false);
+      }
+    }
+    void muatMenu();
+    return () => {
+      masihTerpasang = false;
+    };
   }, []);
 
-  const hapusMenu = useCallback((id) => {
-    setDaftarMenu((lama) => lama.filter((menu) => menu.id !== id));
-  }, []);
+  async function handleLogin(event) {
+    event.preventDefault();
+    setPesanError("");
+    try {
+      const result = await apiRequest("/auth/login", {
+        method: "POST",
+        body: { username, password },
+      });
+      sessionStorage.setItem("token", result.access_token);
+      setToken(result.access_token);
+      setPassword("");
+    } catch (error) {
+      setPesanError(error.message);
+    }
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("token");
+    setToken("");
+    setPassword("");
+  }
+
+  const tambahMenu = useCallback(async (menuBaru) => {
+    const menuTersimpan = await apiRequest("/menu", {
+      method: "POST",
+      token,
+      body: menuBaru,
+    });
+    setDaftarMenu((lama) => [...lama, menuTersimpan]);
+  }, [token]);
+
+  const hapusMenu = useCallback(async (id) => {
+    try {
+      await apiRequest(`/menu/${id}`, { method: "DELETE", token });
+      setDaftarMenu((lama) => lama.filter((menu) => menu.id !== id));
+      setPesanError("");
+    } catch (error) {
+      setPesanError(error.message);
+    }
+  }, [token]);
+
+  async function buatDrafMenu(teks) {
+    return apiRequest("/ai/menu-draft", {
+      method: "POST",
+      token,
+      body: { teks },
+    });
+  }
 
   function cetakMenu() {
     window.print();
@@ -58,6 +110,17 @@ function App() { // updated function App() {
       />
       <main className="isi">
         <RingkasanMenu daftarMenu={daftarMenu} />
+        <div className="status-bar">
+          {token ? (
+            <>
+              <span>Mode pengelola aktif</span>
+              <button type="button" onClick={handleLogout}>Keluar</button>
+            </>
+          ) : (
+            <span>Login untuk mengelola menu dan menggunakan AI.</span>
+          )}
+        </div>
+        {pesanError && <p className="form-error" role="alert">{pesanError}</p>}
         <div className="kolom">
           <Sidebar
             kategoriAktif={kategoriAktif}
@@ -66,13 +129,39 @@ function App() { // updated function App() {
           />
           <section aria-label="Daftar menu">
             <PencarianMenu nilai={kataKunci} onUbah={setKataKunci} />
-            {tidakCocok ? (
+            {sedangMemuat ? (
+              <p className="kosong" role="status">Memuat daftar menu...</p>
+            ) : tidakCocok ? (
               <p className="kosong">Tidak ada menu yang cocok dengan pencarianmu.</p>
             ) : (
-              <DaftarMenu daftarMenu={menuTampil} onHapus={hapusMenu} />
+              <DaftarMenu daftarMenu={menuTampil} onHapus={token ? hapusMenu : undefined} />
             )}
           </section>
-          <FormTambahMenu onTambah={tambahMenu} />
+          {token ? (
+            <FormTambahMenu onTambah={tambahMenu} onBuatDraf={buatDrafMenu} />
+          ) : (
+            <form className="form" onSubmit={handleLogin}>
+              <h2>Login pengelola</h2>
+              <label htmlFor="username">Username</label>
+              <input
+                id="username"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+              />
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button type="submit">Masuk</button>
+            </form>
+          )}
         </div>
       </main>
     </div>
